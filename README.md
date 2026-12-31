@@ -1,4 +1,4 @@
-# Concha de Vidrio · Etapa Finalistas 2027 — Votación
+# Concha de Vidrio · Etapa Finalistas 2026 — Votación
 
 Votación anónima con la mecánica de la encuesta original: cada votante elige
 **una persona distinta para cada puntaje** (5, 4, 3, 2 y 1 punto).

@@ -32,8 +32,8 @@ PORT = int(os.environ.get("PORT") or 8000)
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or ""
 DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
 
-TITLE = "Concha de Vidrio · Etapa Finalistas 2027"
-QUESTION = "¿Quiénes deberían ser los finalistas del CDV 2027?"
+TITLE = "Concha de Vidrio · Etapa Finalistas 2026"
+QUESTION = "¿Quiénes deberían ser los finalistas del CDV 2026?"
 CANDIDATES = [
     "Andy",
     "Cristian",
@@ -686,7 +686,7 @@ def main():
         print("=" * 64)
 
     print(
-        "Concha de Vidrio - Etapa Finalistas 2027 | puerto %s | almacenamiento: %s"
+        "Concha de Vidrio - Etapa Finalistas 2026 | puerto %s | almacenamiento: %s"
         % (PORT, "Postgres" if DATABASE_URL else "archivo JSON"),
         flush=True,
     )
