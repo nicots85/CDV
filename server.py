@@ -103,6 +103,23 @@ class FileStore:
         with self.lock:
             return list(self._load()["ballots"])
 
+    def get_admin_hash(self):
+        with self.lock:
+            return self._load().get("admin_pw_hash")
+
+    def set_admin_hash(self, pw_hash: str):
+        with self.lock:
+            data = self._load()
+            data["admin_pw_hash"] = pw_hash
+            self._save(data)
+
+    def reset_votes(self):
+        with self.lock:
+            data = self._load()
+            data["ballots"] = []
+            data["tokens"] = []
+            self._save(data)
+
 
 class PgStore:
     """Almacen en Postgres (Render). Una fila por voto, sin datos personales."""
@@ -122,6 +139,11 @@ class PgStore:
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS voted_tokens ("
                 " token_hash TEXT PRIMARY KEY)"
+            )
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS admin_settings ("
+                " id INTEGER PRIMARY KEY CHECK (id = 1),"
+                " password_hash TEXT NOT NULL)"
             )
             conn.commit()
 
@@ -161,6 +183,28 @@ class PgStore:
                 value = json.loads(value)
             out.append(value)
         return out
+
+    def get_admin_hash(self):
+        with self.lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT password_hash FROM admin_settings WHERE id = 1"
+            ).fetchone()
+            return row[0] if row else None
+
+    def set_admin_hash(self, pw_hash: str):
+        with self.lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO admin_settings (id, password_hash) VALUES (1, %s) "
+                "ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash",
+                (pw_hash,),
+            )
+            conn.commit()
+
+    def reset_votes(self):
+        with self.lock, self._connect() as conn:
+            conn.execute("DELETE FROM ballots")
+            conn.execute("DELETE FROM voted_tokens")
+            conn.commit()
 
 
 def make_store():
@@ -209,6 +253,11 @@ def drop_session(token: str):
         SESSIONS.pop(token, None)
 
 
+def clear_all_sessions():
+    with SESSIONS_LOCK:
+        SESSIONS.clear()
+
+
 def too_many_fails(ip: str) -> bool:
     now = time.time()
     with FAILS_LOCK:
@@ -229,6 +278,42 @@ def clear_fails(ip: str):
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+PBKDF2_ITERATIONS = 200_000
+MIN_PASSWORD_LEN = 10
+
+
+def hash_admin_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS
+    )
+    return "pbkdf2_sha256$%d$%s$%s" % (PBKDF2_ITERATIONS, salt.hex(), dk.hex())
+
+
+def admin_password_ok(password) -> bool:
+    """Verifica contra el hash guardado (panel) o, si no hay, contra ADMIN_PASSWORD."""
+    if not isinstance(password, str):
+        return False
+    stored = STORE.get_admin_hash() if STORE is not None else None
+    if stored:
+        try:
+            _, iters, salt_hex, hash_hex = stored.split("$", 3)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256",
+                password.encode("utf-8"),
+                bytes.fromhex(salt_hex),
+                int(iters),
+            )
+            return hmac.compare_digest(dk.hex(), hash_hex)
+        except Exception:
+            return False
+    if not ADMIN_PASSWORD:
+        return False
+    return hmac.compare_digest(
+        password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8")
+    )
 
 
 def validate_scores(payload):
@@ -457,6 +542,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_login()
             elif path == "/api/admin/logout":
                 self._handle_logout()
+            elif path == "/api/admin/change-password":
+                self._handle_change_password()
+            elif path == "/api/admin/reset-votes":
+                self._handle_reset_votes()
             else:
                 self._not_found()
         except Exception:
@@ -487,14 +576,12 @@ class Handler(BaseHTTPRequestHandler):
         if too_many_fails(ip):
             self._json(429, {"error": "demasiados_intentos"})
             return
-        if not ADMIN_PASSWORD:
+        if not ADMIN_PASSWORD and not STORE.get_admin_hash():
             self._json(503, {"error": "admin_sin_configurar"})
             return
         payload = self._read_json()
         password = payload.get("password") if isinstance(payload, dict) else None
-        if not isinstance(password, str) or not hmac.compare_digest(
-            password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8")
-        ):
+        if not admin_password_ok(password):
             record_fail(ip)
             self._json(401, {"error": "contrasena_incorrecta"})
             return
@@ -509,6 +596,65 @@ class Handler(BaseHTTPRequestHandler):
         drop_session(self._admin_session())
         cookie = self._cookie_header("admin_session", "", 0, same_site="Strict")
         self._json(200, {"ok": True}, [cookie])
+
+    def _handle_change_password(self):
+        if not valid_session(self._admin_session()):
+            self._json(401, {"error": "no_autorizado"})
+            return
+        ip = self._client_ip()
+        if too_many_fails(ip):
+            self._json(429, {"error": "demasiados_intentos"})
+            return
+        payload = self._read_json()
+        if not isinstance(payload, dict):
+            self._json(400, {"error": "datos_invalidos"})
+            return
+        current = payload.get("currentPassword")
+        new = payload.get("newPassword")
+        confirm = payload.get("confirmPassword")
+        if not all(isinstance(v, str) for v in (current, new, confirm)):
+            self._json(400, {"error": "datos_invalidos"})
+            return
+        if not admin_password_ok(current):
+            record_fail(ip)
+            self._json(401, {"error": "clave_actual_incorrecta"})
+            return
+        if len(new) < MIN_PASSWORD_LEN:
+            self._json(400, {"error": "clave_debil"})
+            return
+        if new != confirm:
+            self._json(400, {"error": "claves_no_coinciden"})
+            return
+        if new == current:
+            self._json(400, {"error": "clave_igual"})
+            return
+        STORE.set_admin_hash(hash_admin_password(new))
+        clear_fails(ip)
+        clear_all_sessions()
+        token = new_session()
+        cookie = self._cookie_header(
+            "admin_session", token, SESSION_TTL, same_site="Strict"
+        )
+        self._json(200, {"ok": True}, [cookie])
+
+    def _handle_reset_votes(self):
+        if not valid_session(self._admin_session()):
+            self._json(401, {"error": "no_autorizado"})
+            return
+        ip = self._client_ip()
+        if too_many_fails(ip):
+            self._json(429, {"error": "demasiados_intentos"})
+            return
+        payload = self._read_json()
+        current = payload.get("currentPassword") if isinstance(payload, dict) else None
+        if not admin_password_ok(current):
+            record_fail(ip)
+            self._json(401, {"error": "clave_actual_incorrecta"})
+            return
+        deleted = len(STORE.ballots())
+        STORE.reset_votes()
+        clear_fails(ip)
+        self._json(200, {"ok": True, "deleted": deleted})
 
     def log_message(self, fmt, *args):  # log compacto, sin datos sensibles
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
@@ -525,7 +671,13 @@ def main():
 
     STORE = make_store()
 
-    if not ADMIN_PASSWORD:
+    if not ADMIN_PASSWORD and STORE.get_admin_hash():
+        print(
+            "Clave de administracion guardada en el almacenamiento: "
+            "ADMIN_PASSWORD de entorno ignorada.",
+            flush=True,
+        )
+    elif not ADMIN_PASSWORD:
         ADMIN_PASSWORD = secrets.token_urlsafe(9)
         print("=" * 64)
         print("ADMIN_PASSWORD no estaba definida.")

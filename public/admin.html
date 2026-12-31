@@ -65,6 +65,13 @@
     margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#fdecea;
     border:1px solid #f5c6c0;color:#8a2c22;font-size:14px;
   }
+  .okmsg{
+    margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#e6f4ea;
+    border:1px solid #bfe3cc;color:#14632f;font-size:14px;
+  }
+  .change-title{margin:0 0 8px;font-size:20px;letter-spacing:-.01em}
+  .form-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+  .change-card{margin-bottom:16px}
   .btn{
     appearance:none;border-radius:12px;font:inherit;font-weight:700;font-size:15px;
     padding:11px 20px;cursor:pointer;border:1px solid transparent;transition:opacity .15s,transform .08s;
@@ -75,6 +82,9 @@
   .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
   .btn.small{padding:8px 14px;font-size:13px;border-radius:10px}
   .btn.block{width:100%}
+  .btn.danger{background:#b3261e;color:#fff}
+  .btn.danger:disabled{opacity:.4;cursor:not-allowed}
+  .danger-title{color:#b3261e}
 
   /* panel */
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
@@ -174,8 +184,34 @@
     <div class="toolbar">
       <span class="updated" id="updated"></span>
       <button class="btn ghost small" type="button" id="refresh">Actualizar</button>
+      <button class="btn ghost small" type="button" id="changePassBtn">Cambiar clave</button>
       <button class="btn ghost small" type="button" id="export">Exportar CSV</button>
       <button class="btn ghost small" type="button" id="logout">Salir</button>
+    </div>
+
+    <div id="changePassPanel" class="card change-card hidden">
+      <h2 class="change-title">Cambiar contraseña</h2>
+      <p class="hint">La clave nueva queda guardada en la base y sigue vigente después de reinicios. Mínimo 10 caracteres.</p>
+      <form id="changePassForm" autocomplete="on" novalidate>
+        <div class="field">
+          <label for="currentPassword">Clave actual</label>
+          <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="newPassword">Clave nueva</label>
+          <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="field">
+          <label for="confirmPassword">Repetí la clave nueva</label>
+          <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="form-actions">
+          <button class="btn ghost" type="button" id="changePassCancel">Cancelar</button>
+          <button class="btn primary" type="submit" id="changePassSubmit">Cambiar clave</button>
+        </div>
+      </form>
+      <p id="changePassError" class="error hidden"></p>
+      <p id="changePassOk" class="okmsg hidden">Clave actualizada. La próxima vez vas a ingresar con la clave nueva.</p>
     </div>
 
     <div class="card">
@@ -186,6 +222,20 @@
       <div id="ranking"></div>
       <div id="empty" class="empty hidden">Todavía no hay votos registrados.</div>
       <p id="panelError" class="error hidden"></p>
+    </div>
+
+    <div class="card change-card" style="margin-top:16px">
+      <h2 class="change-title danger-title">Borrar votos</h2>
+      <p class="hint">Elimina <strong>todos</strong> los votos registrados y permite volver a votar desde cada navegador. <strong>No se puede deshacer.</strong></p>
+      <div class="field">
+        <label for="resetPassword">Clave actual</label>
+        <input id="resetPassword" type="password" autocomplete="current-password">
+      </div>
+      <div class="form-actions">
+        <button class="btn danger" type="button" id="resetVotesBtn">Borrar todos los votos</button>
+      </div>
+      <p id="resetError" class="error hidden"></p>
+      <p id="resetOk" class="okmsg hidden">Votos eliminados.</p>
     </div>
   </section>
 </main>
@@ -325,6 +375,113 @@
 
     $("refresh").addEventListener("click", load);
     $("export").addEventListener("click", exportCsv);
+
+    var cpPanel = $("changePassPanel");
+    function cpError(msg) {
+      $("changePassError").textContent = msg;
+      $("changePassError").classList.remove("hidden");
+      $("changePassOk").classList.add("hidden");
+    }
+    function resetChangeForm() {
+      $("changePassForm").reset();
+      $("changePassError").classList.add("hidden");
+      $("changePassOk").classList.add("hidden");
+      $("changePassSubmit").disabled = false;
+      $("changePassSubmit").textContent = "Cambiar clave";
+    }
+    $("changePassBtn").addEventListener("click", function () {
+      var opening = cpPanel.classList.contains("hidden");
+      cpPanel.classList.toggle("hidden", !opening);
+      if (opening) {
+        resetChangeForm();
+        $("currentPassword").focus();
+      }
+    });
+    $("changePassCancel").addEventListener("click", function () {
+      cpPanel.classList.add("hidden");
+      resetChangeForm();
+    });
+    $("changePassForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var current = $("currentPassword").value;
+      var nw = $("newPassword").value;
+      var confirm = $("confirmPassword").value;
+      if (nw.length < 10) { cpError("La clave nueva necesita al menos 10 caracteres."); return; }
+      if (nw !== confirm) { cpError("Las claves nuevas no coinciden."); return; }
+      if (nw === current) { cpError("La clave nueva debe ser distinta de la actual."); return; }
+      var btn = $("changePassSubmit");
+      btn.disabled = true;
+      btn.textContent = "Guardando…";
+      $("changePassError").classList.add("hidden");
+      $("changePassOk").classList.add("hidden");
+      fetch("/api/admin/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: current,
+          newPassword: nw,
+          confirmPassword: confirm
+        })
+      }).then(function (r) {
+        if (r.ok) {
+          $("changePassForm").reset();
+          btn.disabled = false;
+          btn.textContent = "Cambiar clave";
+          $("changePassOk").classList.remove("hidden");
+          setTimeout(function () {
+            cpPanel.classList.add("hidden");
+            $("changePassOk").classList.add("hidden");
+          }, 2500);
+          return;
+        }
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401 && d.error === "no_autorizado") { showLogin(); return; }
+          if (d.error === "clave_actual_incorrecta") throw new Error("La clave actual es incorrecta.");
+          if (d.error === "clave_debil") throw new Error("La clave nueva necesita al menos 10 caracteres.");
+          if (d.error === "claves_no_coinciden") throw new Error("Las claves nuevas no coinciden.");
+          if (d.error === "clave_igual") throw new Error("La clave nueva debe ser distinta de la actual.");
+          if (r.status === 429) throw new Error("Demasiados intentos. Esperá unos minutos.");
+          throw new Error("No se pudo cambiar la clave.");
+        });
+      }).catch(function (e) {
+        if (e && e.message) cpError(e.message);
+        btn.disabled = false;
+        btn.textContent = "Cambiar clave";
+      });
+    });
+    $("resetVotesBtn").addEventListener("click", function () {
+      $("resetError").classList.add("hidden");
+      $("resetOk").classList.add("hidden");
+      if (!window.confirm("¿Seguro? Se van a borrar TODOS los votos y no se puede deshacer.")) return;
+      var btn = $("resetVotesBtn");
+      btn.disabled = true;
+      fetch("/api/admin/reset-votes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: $("resetPassword").value })
+      }).then(function (r) {
+        if (r.ok) {
+          $("resetPassword").value = "";
+          $("resetOk").classList.remove("hidden");
+          btn.disabled = false;
+          load();
+          return;
+        }
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401 && d.error === "no_autorizado") { showLogin(); return; }
+          if (d.error === "clave_actual_incorrecta") throw new Error("La clave actual es incorrecta.");
+          if (r.status === 429) throw new Error("Demasiados intentos. Esperá unos minutos.");
+          throw new Error("No se pudieron borrar los votos.");
+        });
+      }).catch(function (e) {
+        if (e && e.message) {
+          $("resetError").textContent = e.message;
+          $("resetError").classList.remove("hidden");
+        }
+        btn.disabled = false;
+      });
+    });
+
     $("logout").addEventListener("click", function () {
       fetch("/api/admin/logout", { method: "POST" }).then(function () {
         data = null;

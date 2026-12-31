@@ -137,6 +137,10 @@
   .btn.primary:disabled{opacity:.35;cursor:not-allowed}
   .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
   .btn.ghost:disabled{opacity:.4;cursor:not-allowed}
+  .notice{
+    margin-top:18px;padding:12px 14px;border-radius:12px;background:#fdf3e0;
+    border:1px solid #ecd9ae;color:#6b5310;font-size:14px;line-height:1.5;
+  }
   .error{
     margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#fdecea;
     border:1px solid #f5c6c0;color:#8a2c22;font-size:14px;
@@ -201,6 +205,12 @@
     </div>
 
     <div class="mobile-pickers" id="mobilePickers"></div>
+
+    <div class="notice">
+      <strong>⚠️ Revisá tu selección antes de apretar «Listo»:</strong> el voto
+      <strong>no se puede cambiar ni borrar</strong> una vez enviado.<br>
+      Tu voto es <strong>100% anónimo</strong>: no se guarda tu nombre, tu IP ni tu dispositivo.
+    </div>
 
     <span class="progress" id="progress"></span>
     <div class="actions">
