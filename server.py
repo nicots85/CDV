@@ -395,6 +395,8 @@ def admin_password_ok(password) -> bool:
 
 
 ART = timezone(timedelta(hours=-3))
+# Cierre por defecto: hoy 23:59:59 ART (fijo; no se corre al dia siguiente)
+DEFAULT_CLOSE_DT = datetime(2026, 12, 31, 23, 59, 59, tzinfo=ART).astimezone(timezone.utc)
 
 
 def parse_dt(value):
@@ -426,9 +428,7 @@ def effective_close_dt():
         parsed = parse_dt(stored)
         if parsed is not None:
             return parsed
-    local_now = datetime.now(timezone.utc).astimezone(ART)
-    end_local = local_now.replace(hour=23, minute=59, second=59, microsecond=0)
-    return end_local.astimezone(timezone.utc)
+    return DEFAULT_CLOSE_DT
 
 
 def voting_open() -> bool:
