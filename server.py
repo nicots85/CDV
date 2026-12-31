@@ -57,6 +57,7 @@ CANDIDATES = [
     "Gusti Mañay",
 ]
 POINTS = [5, 4, 3, 2, 1]
+EXPECTED_VOTERS = len(CANDIDATES)  # 19: al completarse, la votacion cierra
 
 SESSION_TTL = 12 * 3600
 VOTER_COOKIE_MAX_AGE = 365 * 24 * 3600
@@ -90,15 +91,17 @@ class FileStore:
         with self.lock:
             return token_hash in self._load()["tokens"]
 
-    def add_ballot(self, token_hash: str, scores: dict) -> bool:
+    def add_ballot(self, token_hash: str, scores: dict) -> str:
         with self.lock:
             data = self._load()
             if token_hash in data["tokens"]:
-                return False
+                return "duplicate"
+            if len(data["tokens"]) >= EXPECTED_VOTERS:
+                return "full"
             data["tokens"].append(token_hash)
             data["ballots"].append(scores)
             self._save(data)
-            return True
+            return "ok"
 
     def ballots(self):
         with self.lock:
@@ -193,22 +196,27 @@ class PgStore:
             ).fetchone()
             return row is not None
 
-    def add_ballot(self, token_hash: str, scores: dict) -> bool:
+    def add_ballot(self, token_hash: str, scores: dict) -> str:
         with self.lock, self._connect() as conn:
             cur = conn.execute(
-                "INSERT INTO voted_tokens (token_hash) VALUES (%s) "
+                "INSERT INTO voted_tokens (token_hash) "
+                "SELECT %s WHERE (SELECT count(*) FROM voted_tokens) < %s "
                 "ON CONFLICT DO NOTHING RETURNING token_hash",
-                (token_hash,),
+                (token_hash, EXPECTED_VOTERS),
             )
             if cur.fetchone() is None:
+                exists = conn.execute(
+                    "SELECT 1 FROM voted_tokens WHERE token_hash = %s",
+                    (token_hash,),
+                ).fetchone()
                 conn.rollback()
-                return False
+                return "duplicate" if exists else "full"
             conn.execute(
                 "INSERT INTO ballots (scores) VALUES (%s::jsonb)",
                 (json.dumps(scores, ensure_ascii=False),),
             )
             conn.commit()
-            return True
+            return "ok"
 
     def ballots(self):
         with self.lock, self._connect() as conn:
@@ -432,7 +440,11 @@ def effective_close_dt():
 
 
 def voting_open() -> bool:
-    return datetime.now(timezone.utc) < effective_close_dt()
+    if datetime.now(timezone.utc) >= effective_close_dt():
+        return False
+    if STORE is None:
+        return True
+    return STORE.get_stats()["tokens"] < EXPECTED_VOTERS
 
 
 def validate_scores(payload):
@@ -605,6 +617,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path in ("/admin", "/admin/", "/admin.html"):
                 self._serve_page("admin.html")
             elif path == "/api/config":
+                voters = STORE.get_stats()["tokens"]
                 self._json(
                     200,
                     {
@@ -613,6 +626,9 @@ class Handler(BaseHTTPRequestHandler):
                         "candidates": CANDIDATES,
                         "points": POINTS,
                         "closesAt": iso_utc(effective_close_dt()),
+                        "voters": voters,
+                        "expectedVoters": EXPECTED_VOTERS,
+                        "full": voters >= EXPECTED_VOTERS,
                     },
                 )
             elif path == "/api/me":
@@ -692,8 +708,11 @@ class Handler(BaseHTTPRequestHandler):
             token = secrets.token_urlsafe(32)
             extra.append(self._cookie_header("voter", token, VOTER_COOKIE_MAX_AGE))
 
-        ok = STORE.add_ballot(hash_token(token), scores)
-        if not ok:
+        result = STORE.add_ballot(hash_token(token), scores)
+        if result == "full":
+            self._json(403, {"error": "votacion_cerrada"}, extra or None)
+            return
+        if result == "duplicate":
             try:
                 STORE.register_dup_attempt()
             except Exception:

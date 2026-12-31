@@ -417,7 +417,7 @@
         }) + " hs";
       }
       if (out[1].voted) { show("already"); return; }
-      if (closeTs && Date.now() >= closeTs) { show("closed"); return; }
+      if ((closeTs && Date.now() >= closeTs) || out[0].full) { show("closed"); return; }
       build();
       render();
       show("vote");
