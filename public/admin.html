@@ -181,6 +181,21 @@
       </div>
     </div>
 
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num" id="uniqueVoters">0</div>
+        <div class="stat-label">Votantes únicos</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" id="dupAttempts">0</div>
+        <div class="stat-label">Intentos duplicados</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" id="missingVoters">—</div>
+        <div class="stat-label" id="missingLabel">Faltan para completar 19</div>
+      </div>
+    </div>
+
     <div class="toolbar">
       <span class="updated" id="updated"></span>
       <button class="btn ghost small" type="button" id="refresh">Actualizar</button>
@@ -296,6 +311,13 @@
     var top = data.candidates[0];
     $("leader").textContent = top && top.total > 0 ? top.name : "—";
     $("leaderPoints").textContent = top ? top.total : 0;
+
+    var stats = data.stats || { tokens: data.total, dupAttempts: 0 };
+    var expected = data.candidates.length;
+    $("uniqueVoters").textContent = stats.tokens + "/" + expected;
+    $("dupAttempts").textContent = stats.dupAttempts;
+    $("missingVoters").textContent = Math.max(expected - stats.tokens, 0);
+    $("missingLabel").textContent = "Faltan para completar " + expected;
 
     var maxTotal = data.candidates.reduce(function (m, c) { return Math.max(m, c.total); }, 0);
     var html = data.candidates.map(function (c, i) {

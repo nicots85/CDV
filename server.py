@@ -118,7 +118,24 @@ class FileStore:
             data = self._load()
             data["ballots"] = []
             data["tokens"] = []
+            data["dup_attempts"] = 0
             self._save(data)
+
+    def get_stats(self):
+        with self.lock:
+            data = self._load()
+            return {
+                "ballots": len(data.get("ballots", [])),
+                "tokens": len(data.get("tokens", [])),
+                "dupAttempts": int(data.get("dup_attempts", 0) or 0),
+            }
+
+    def register_dup_attempt(self):
+        with self.lock:
+            data = self._load()
+            data["dup_attempts"] = int(data.get("dup_attempts", 0) or 0) + 1
+            self._save(data)
+
 
 
 class PgStore:
@@ -143,7 +160,12 @@ class PgStore:
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS admin_settings ("
                 " id INTEGER PRIMARY KEY CHECK (id = 1),"
-                " password_hash TEXT NOT NULL)"
+                " password_hash TEXT NOT NULL,"
+                " dup_attempts INTEGER NOT NULL DEFAULT 0)"
+            )
+            conn.execute(
+                "ALTER TABLE admin_settings "
+                "ADD COLUMN IF NOT EXISTS dup_attempts INTEGER NOT NULL DEFAULT 0"
             )
             conn.commit()
 
@@ -204,8 +226,32 @@ class PgStore:
         with self.lock, self._connect() as conn:
             conn.execute("DELETE FROM ballots")
             conn.execute("DELETE FROM voted_tokens")
+            conn.execute("UPDATE admin_settings SET dup_attempts = 0")
             conn.commit()
 
+    def get_stats(self):
+        with self.lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT (SELECT count(*) FROM ballots), "
+                "(SELECT count(*) FROM voted_tokens), "
+                "(SELECT dup_attempts FROM admin_settings WHERE id = 1)"
+            ).fetchone()
+        ballots, tokens, dup = row
+        return {
+            "ballots": int(ballots),
+            "tokens": int(tokens),
+            "dupAttempts": int(dup or 0),
+        }
+
+    def register_dup_attempt(self):
+        with self.lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO admin_settings (id, password_hash, dup_attempts) "
+                "VALUES (1, '', 1) "
+                "ON CONFLICT (id) DO UPDATE SET "
+                "dup_attempts = admin_settings.dup_attempts + 1"
+            )
+            conn.commit()
 
 def make_store():
     if DATABASE_URL:
@@ -530,7 +576,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(401, {"error": "no_autorizado"})
             return
         ballots = STORE.ballots()
-        self._json(200, compute_results(ballots))
+        result = compute_results(ballots)
+        result["stats"] = STORE.get_stats()
+        self._json(200, result)
 
     # ---- POST ------------------------------------------------------
     def do_POST(self):
@@ -557,7 +605,6 @@ class Handler(BaseHTTPRequestHandler):
         if scores is None:
             self._json(400, {"error": "voto_invalido"})
             return
-
         cookies = self._cookies()
         token = cookies.get("voter") or ""
         extra = []
@@ -567,6 +614,10 @@ class Handler(BaseHTTPRequestHandler):
 
         ok = STORE.add_ballot(hash_token(token), scores)
         if not ok:
+            try:
+                STORE.register_dup_attempt()
+            except Exception:
+                pass
             self._json(409, {"error": "ya_votaste"}, extra or None)
             return
         self._json(200, {"ok": True}, extra or None)
