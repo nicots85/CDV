@@ -56,7 +56,7 @@ CANDIDATES = [
     "Gusti Mañay",
 ]
 POINTS = [5, 4, 3, 2, 1]
-EXPECTED_VOTERS = len(CANDIDATES)  # 19: al completarse, la votacion cierra
+EXPECTED_VOTERS = len(CANDIDATES)  # al completarse (18), la votacion cierra
 
 SESSION_TTL = 12 * 3600
 VOTER_COOKIE_MAX_AGE = 365 * 24 * 3600
