@@ -85,6 +85,18 @@
   .btn.danger{background:#b3261e;color:#fff}
   .btn.danger:disabled{opacity:.4;cursor:not-allowed}
   .danger-title{color:#b3261e}
+  .trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .trow:first-child{border-top:0;padding-top:0}
+  .tpos{
+    display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--soft);
+    border:1px solid var(--line);align-items:center;justify-content:center;
+    font-weight:800;font-size:12px;color:var(--muted);margin-right:10px;flex:0 0 auto;
+  }
+  .trow:nth-child(1) .tpos{background:#0e7c6b;color:#fff;border-color:transparent}
+  .trow:nth-child(2) .tpos{background:#3d9f6f;color:#fff;border-color:transparent}
+  .trow:nth-child(3) .tpos{background:#d9a52b;color:#fff;border-color:transparent}
+  .tname{font-weight:600}
+  .tpts{font-weight:800;white-space:nowrap}
 
   /* panel */
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
@@ -194,6 +206,12 @@
         <div class="stat-num" id="missingVoters">—</div>
         <div class="stat-label" id="missingLabel">Faltan para completar 19</div>
       </div>
+    </div>
+
+    <div class="card change-card" style="margin-top:16px">
+      <h2 class="change-title">Primeros 5 puestos</h2>
+      <p class="hint">Así viene la lista en este momento. Esto no muestra a quién votó cada persona.</p>
+      <div id="top5List"></div>
     </div>
 
     <div class="toolbar">
@@ -318,6 +336,14 @@
     $("dupAttempts").textContent = stats.dupAttempts;
     $("missingVoters").textContent = Math.max(expected - stats.tokens, 0);
     $("missingLabel").textContent = "Faltan para completar " + expected;
+
+    var top5 = data.candidates.slice(0, 5);
+    $("top5List").innerHTML = data.total > 0
+      ? top5.map(function (c, i) {
+          return '<div class="trow"><span class="tname"><span class="tpos">' + (i + 1) + '</span>' +
+            esc(c.name) + '</span><span class="tpts">' + c.total + ' pts</span></div>';
+        }).join("")
+      : '<div class="empty">Todavía no hay votos registrados.</div>';
 
     var maxTotal = data.candidates.reduce(function (m, c) { return Math.max(m, c.total); }, 0);
     var html = data.candidates.map(function (c, i) {
