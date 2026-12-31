@@ -258,6 +258,21 @@
     </div>
 
     <div class="card change-card" style="margin-top:16px">
+      <h2 class="change-title">Cierre de votación</h2>
+      <p class="hint">Fecha y hora en que se dejan de aceptar votos. Cierre actual: <strong id="closesCurrent">—</strong>. Para reabrir la votación, fijá una fecha futura.</p>
+      <div class="field">
+        <label for="closesInput">Nueva fecha y hora de cierre</label>
+        <input id="closesInput" type="datetime-local">
+      </div>
+      <div class="form-actions">
+        <button class="btn ghost" type="button" id="resetCloseBtn">Volver a hoy 23:59</button>
+        <button class="btn primary" type="button" id="saveCloseBtn">Guardar cierre</button>
+      </div>
+      <p id="closesError" class="error hidden"></p>
+      <p id="closesOk" class="okmsg hidden">Cierre actualizado.</p>
+    </div>
+
+    <div class="card change-card" style="margin-top:16px">
       <h2 class="change-title danger-title">Borrar votos</h2>
       <p class="hint">Elimina <strong>todos</strong> los votos registrados y permite volver a votar desde cada navegador. <strong>No se puede deshacer.</strong></p>
       <div class="field">
@@ -281,6 +296,12 @@
   var data = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function toLocalInput(d) {
+    function p(n) { return ("0" + n).slice(-2); }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+      "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -336,6 +357,14 @@
     $("dupAttempts").textContent = stats.dupAttempts;
     $("missingVoters").textContent = Math.max(expected - stats.tokens, 0);
     $("missingLabel").textContent = "Faltan para completar " + expected;
+
+    if (stats.closesAt) {
+      var closeDate = new Date(stats.closesAt);
+      $("closesCurrent").textContent = closeDate.toLocaleString("es-AR", {
+        timeZone: "America/Argentina/Buenos_Aires", hour12: false
+      }) + " hs";
+      $("closesInput").value = toLocalInput(closeDate);
+    }
 
     var top5 = data.candidates.slice(0, 5);
     $("top5List").innerHTML = data.total > 0
@@ -497,6 +526,44 @@
         btn.textContent = "Cambiar clave";
       });
     });
+    function postCloseTime(value) {
+      $("closesError").classList.add("hidden");
+      $("closesOk").classList.add("hidden");
+      fetch("/api/admin/close-time", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ closesAt: value })
+      }).then(function (r) {
+        if (r.ok) {
+          $("closesOk").classList.remove("hidden");
+          load();
+          return;
+        }
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401) { showLogin(); return; }
+          throw new Error("Valor inválido. Elegí una fecha y hora válidas.");
+        });
+      }).catch(function (e) {
+        if (e && e.message) {
+          $("closesError").textContent = e.message;
+          $("closesError").classList.remove("hidden");
+        }
+      });
+    }
+    $("saveCloseBtn").addEventListener("click", function () {
+      var raw = $("closesInput").value;
+      var d = raw ? new Date(raw) : null;
+      if (!d || isNaN(d.getTime())) {
+        $("closesError").textContent = "Elegí una fecha y hora válidas.";
+        $("closesError").classList.remove("hidden");
+        return;
+      }
+      postCloseTime(d.toISOString());
+    });
+    $("resetCloseBtn").addEventListener("click", function () {
+      postCloseTime(null);
+    });
+
     $("resetVotesBtn").addEventListener("click", function () {
       $("resetError").classList.add("hidden");
       $("resetOk").classList.add("hidden");

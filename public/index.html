@@ -137,6 +137,13 @@
   .btn.primary:disabled{opacity:.35;cursor:not-allowed}
   .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
   .btn.ghost:disabled{opacity:.4;cursor:not-allowed}
+  .countdown{
+    margin:0 0 18px;padding:14px 16px;border-radius:14px;background:var(--ink);color:#fff;
+    display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;
+  }
+  .countdown .cd-label{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+  .countdown .cd-time{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .countdown .cd-date{font-size:13px;opacity:.85}
   .notice{
     margin-top:18px;padding:12px 14px;border-radius:12px;background:#fdf3e0;
     border:1px solid #ecd9ae;color:#6b5310;font-size:14px;line-height:1.5;
@@ -181,6 +188,11 @@
   </section>
 
   <section id="vote" class="card hidden">
+    <div class="countdown">
+      <span class="cd-label">La votación cierra en</span>
+      <span class="cd-time" id="cdTime">--:--:--</span>
+      <span class="cd-date" id="cdDate"></span>
+    </div>
     <p class="hint">
       Elegí <strong>una persona distinta para cada puntaje</strong>. Tenés que asignar
       los cinco puntajes (5, 4, 3, 2 y 1). Tu voto es <strong>anónimo</strong>.
@@ -220,6 +232,12 @@
     <p id="error" class="error hidden"></p>
   </section>
 
+  <section id="closed" class="card center hidden">
+    <div class="big-icon">✕</div>
+    <h2>La votación cerró</h2>
+    <p>El tiempo para votar terminó. Gracias por participar.</p>
+  </section>
+
   <section id="done" class="card center hidden">
     <div class="big-icon">✓</div>
     <h2>¡Voto registrado!</h2>
@@ -234,11 +252,13 @@
   var POINTS = [5, 4, 3, 2, 1];
   var candidates = [];
   var assign = { 5: null, 4: null, 3: null, 2: null, 1: null };
+  var closeTs = null;
+  var cdTimer = null;
 
   function $(id) { return document.getElementById(id); }
 
   function show(id) {
-    ["loading", "already", "vote", "done"].forEach(function (s) {
+    ["loading", "already", "vote", "done", "closed"].forEach(function (s) {
       $(s).classList.toggle("hidden", s !== id);
     });
     window.scrollTo(0, 0);
@@ -248,6 +268,28 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  function pad2(n) { return ("0" + n).slice(-2); }
+
+  function updateCountdown() {
+    if (!closeTs) return;
+    var diff = closeTs - Date.now();
+    if (diff <= 0) {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      $("cdTime").textContent = "00:00:00";
+      if (!$("vote").classList.contains("hidden")) {
+        $("submit").disabled = true;
+        show("closed");
+      }
+      return;
+    }
+    var total = Math.floor(diff / 1000);
+    var d = Math.floor(total / 86400);
+    var h = Math.floor((total % 86400) / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    $("cdTime").textContent = (d > 0 ? d + "d " : "") + pad2(h) + ":" + pad2(m) + ":" + pad2(s);
   }
 
   function assignedCount() {
@@ -340,6 +382,7 @@
     }).then(function (res) {
       if (res.ok) { show("done"); return; }
       if (res.status === 409) { show("already"); return; }
+      if (res.status === 403) { show("closed"); return; }
       return res.json().catch(function () { return {}; }).then(function (data) {
         throw new Error(data.error === "voto_invalido"
           ? "El voto no es válido. Revisá que haya cinco personas distintas."
@@ -359,10 +402,20 @@
       fetch("/api/me").then(function (r) { return r.json(); })
     ]).then(function (out) {
       candidates = out[0].candidates;
+      closeTs = out[0].closesAt ? Date.parse(out[0].closesAt) : null;
+      if (closeTs && !isNaN(closeTs)) {
+        $("cdDate").textContent = "Cierre: " + new Date(closeTs).toLocaleString("es-AR", {
+          timeZone: "America/Argentina/Buenos_Aires",
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false
+        }) + " hs";
+      }
       if (out[1].voted) { show("already"); return; }
+      if (closeTs && Date.now() >= closeTs) { show("closed"); return; }
       build();
       render();
       show("vote");
+      updateCountdown();
+      cdTimer = setInterval(updateCountdown, 1000);
 
       $("submit").addEventListener("click", submitVote);
       $("clear").addEventListener("click", function () {

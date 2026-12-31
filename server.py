@@ -18,6 +18,7 @@ import os
 import secrets
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -136,6 +137,15 @@ class FileStore:
             data["dup_attempts"] = int(data.get("dup_attempts", 0) or 0) + 1
             self._save(data)
 
+    def get_closes_at(self):
+        with self.lock:
+            return self._load().get("closes_at")
+
+    def set_closes_at(self, value):
+        with self.lock:
+            data = self._load()
+            data["closes_at"] = value
+            self._save(data)
 
 
 class PgStore:
@@ -166,6 +176,10 @@ class PgStore:
             conn.execute(
                 "ALTER TABLE admin_settings "
                 "ADD COLUMN IF NOT EXISTS dup_attempts INTEGER NOT NULL DEFAULT 0"
+            )
+            conn.execute(
+                "ALTER TABLE admin_settings "
+                "ADD COLUMN IF NOT EXISTS closes_at TEXT"
             )
             conn.commit()
 
@@ -250,6 +264,24 @@ class PgStore:
                 "VALUES (1, '', 1) "
                 "ON CONFLICT (id) DO UPDATE SET "
                 "dup_attempts = admin_settings.dup_attempts + 1"
+            )
+            conn.commit()
+
+    def get_closes_at(self):
+        with self.lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT closes_at FROM admin_settings WHERE id = 1"
+            ).fetchone()
+            return row[0] if row else None
+
+    def set_closes_at(self, value):
+        with self.lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO admin_settings (id, password_hash, closes_at) "
+                "VALUES (1, '', %s) "
+                "ON CONFLICT (id) DO UPDATE SET "
+                "closes_at = EXCLUDED.closes_at",
+                (value,),
             )
             conn.commit()
 
@@ -360,6 +392,47 @@ def admin_password_ok(password) -> bool:
     return hmac.compare_digest(
         password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8")
     )
+
+
+ART = timezone(timedelta(hours=-3))
+
+
+def parse_dt(value):
+    """Parsea una fecha ISO. Si no trae zona, la interpreta en hora Argentina."""
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=ART)
+    return dt.astimezone(timezone.utc)
+
+
+def iso_utc(dt):
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def effective_close_dt():
+    """Cierre vigente: el fijado por admin o, por defecto, hoy 23:59:59 ART."""
+    stored = None
+    if STORE is not None:
+        try:
+            stored = STORE.get_closes_at()
+        except Exception:
+            stored = None
+    if stored:
+        parsed = parse_dt(stored)
+        if parsed is not None:
+            return parsed
+    local_now = datetime.now(timezone.utc).astimezone(ART)
+    end_local = local_now.replace(hour=23, minute=59, second=59, microsecond=0)
+    return end_local.astimezone(timezone.utc)
+
+
+def voting_open() -> bool:
+    return datetime.now(timezone.utc) < effective_close_dt()
 
 
 def validate_scores(payload):
@@ -539,6 +612,7 @@ class Handler(BaseHTTPRequestHandler):
                         "question": QUESTION,
                         "candidates": CANDIDATES,
                         "points": POINTS,
+                        "closesAt": iso_utc(effective_close_dt()),
                     },
                 )
             elif path == "/api/me":
@@ -578,6 +652,7 @@ class Handler(BaseHTTPRequestHandler):
         ballots = STORE.ballots()
         result = compute_results(ballots)
         result["stats"] = STORE.get_stats()
+        result["stats"]["closesAt"] = iso_utc(effective_close_dt())
         self._json(200, result)
 
     # ---- POST ------------------------------------------------------
@@ -594,6 +669,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_change_password()
             elif path == "/api/admin/reset-votes":
                 self._handle_reset_votes()
+            elif path == "/api/admin/close-time":
+                self._handle_close_time()
             else:
                 self._not_found()
         except Exception:
@@ -604,6 +681,9 @@ class Handler(BaseHTTPRequestHandler):
         scores = validate_scores(payload)
         if scores is None:
             self._json(400, {"error": "voto_invalido"})
+            return
+        if not voting_open():
+            self._json(403, {"error": "votacion_cerrada"})
             return
         cookies = self._cookies()
         token = cookies.get("voter") or ""
@@ -706,6 +786,26 @@ class Handler(BaseHTTPRequestHandler):
         STORE.reset_votes()
         clear_fails(ip)
         self._json(200, {"ok": True, "deleted": deleted})
+
+    def _handle_close_time(self):
+        if not valid_session(self._admin_session()):
+            self._json(401, {"error": "no_autorizado"})
+            return
+        payload = self._read_json()
+        if not isinstance(payload, dict) or "closesAt" not in payload:
+            self._json(400, {"error": "valor_invalido"})
+            return
+        value = payload["closesAt"]
+        if value is None:
+            STORE.set_closes_at(None)
+            self._json(200, {"ok": True, "closesAt": iso_utc(effective_close_dt())})
+            return
+        parsed = parse_dt(value)
+        if parsed is None:
+            self._json(400, {"error": "valor_invalido"})
+            return
+        STORE.set_closes_at(iso_utc(parsed))
+        self._json(200, {"ok": True, "closesAt": iso_utc(effective_close_dt())})
 
     def log_message(self, fmt, *args):  # log compacto, sin datos sensibles
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
