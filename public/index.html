@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f4f1ec">
+<title>Concha de Vidrio · Etapa Finalistas 2027 — Votación</title>
+<link rel="icon" type="image/webp" href="/logo.webp">
+<style>
+  :root{
+    --bg:#f4f1ec;
+    --ink:#1c211f;
+    --muted:#6c6a62;
+    --card:#ffffff;
+    --line:#e5dfd3;
+    --soft:#faf8f3;
+    --p5:#0e7c6b;
+    --p4:#3d9f6f;
+    --p3:#d9a52b;
+    --p2:#e07a3f;
+    --p1:#c6537a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1100px 560px at 10% -10%, #dcefe9 0%, rgba(220,239,233,0) 60%),
+      radial-gradient(900px 520px at 105% 0%, #f3e8cf 0%, rgba(243,232,207,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    padding:28px 16px 56px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  .hero{text-align:center;margin-bottom:22px}
+  .logo{width:118px;height:118px;border-radius:28px;object-fit:contain;display:block;margin:0 auto 10px;box-shadow:0 14px 30px -18px rgba(20,30,28,.4)}
+  .badge{
+    display:inline-block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    font-weight:700;color:#0e7c6b;background:#e2f2ee;border:1px solid #c6e6df;
+    padding:5px 12px;border-radius:999px;
+  }
+  h1{font-size:clamp(28px,4.6vw,42px);margin:12px 0 6px;letter-spacing:-.02em}
+  .question{font-size:clamp(16px,2.2vw,20px);color:var(--muted);margin:0}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;
+    box-shadow:0 1px 2px rgba(20,30,28,.04),0 18px 40px -24px rgba(20,30,28,.25);
+  }
+  .card.center{text-align:center;padding:44px 24px}
+  .hidden{display:none !important}
+  .hint{color:var(--muted);margin:0 0 16px;font-size:15px;line-height:1.5}
+  .hint strong{color:var(--ink)}
+
+  /* chips de progreso */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;
+    padding:5px 12px 5px 5px;border-radius:999px;background:#f5f2ec;
+    border:1px solid var(--line);color:var(--muted);
+  }
+  .chip b{
+    display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;
+    justify-content:center;background:#e4ded2;color:var(--ink);font-size:12px;
+  }
+  .chip.on{color:#fff;border-color:transparent}
+  .chip.on b{background:rgba(255,255,255,.22);color:#fff}
+  .chip.on.p5{background:var(--p5)}
+  .chip.on.p4{background:var(--p4)}
+  .chip.on.p3{background:var(--p3)}
+  .chip.on.p2{background:var(--p2)}
+  .chip.on.p1{background:var(--p1)}
+
+  /* tabla de puntajes (escritorio) */
+  .grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .matrix{width:100%;border-collapse:separate;border-spacing:0 5px;min-width:560px}
+  .matrix th{
+    font-size:12px;color:var(--muted);font-weight:600;padding:0 4px 8px;
+    text-align:center;white-space:nowrap;
+  }
+  .matrix th.name-col{text-align:left;padding-left:14px}
+  .matrix td{padding:0 4px;text-align:center;background:var(--soft);height:46px}
+  .matrix td.name-cell{
+    border-radius:12px 0 0 12px;padding-left:14px;text-align:left;font-weight:600;font-size:15px;
+  }
+  .matrix td:last-child{border-radius:0 12px 12px 0}
+  .matrix tr:hover td{background:#f3efe6}
+
+  .cell{
+    appearance:none;border:1.5px solid #d6cfc1;background:#fff;width:30px;height:30px;
+    border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+    transition:transform .08s ease,background .15s,border-color .15s;padding:0;
+  }
+  .cell:hover{border-color:#9c9382;transform:scale(1.08)}
+  .cell:focus-visible{outline:2px solid #0e7c6b;outline-offset:2px}
+  .cell.sel{border-color:transparent}
+  .cell.sel::after{content:"";width:10px;height:10px;background:#fff;border-radius:50%}
+  .cell.sel.p5{background:var(--p5)}
+  .cell.sel.p4{background:var(--p4)}
+  .cell.sel.p3{background:var(--p3)}
+  .cell.sel.p2{background:var(--p2)}
+  .cell.sel.p1{background:var(--p1)}
+
+  /* selectores (celular) */
+  .mobile-pickers{display:none;flex-direction:column;gap:12px}
+  .picker{
+    display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;
+    background:var(--soft);border:1px solid var(--line);border-left:5px solid var(--c);
+  }
+  .picker.p5{--c:var(--p5)}
+  .picker.p4{--c:var(--p4)}
+  .picker.p3{--c:var(--p3)}
+  .picker.p2{--c:var(--p2)}
+  .picker.p1{--c:var(--p1)}
+  .picker-top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+  .picker-num{
+    display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;
+    justify-content:center;background:var(--c);color:#fff;font-size:12px;
+  }
+  .picker select{
+    width:100%;font-size:16px;padding:10px 12px;border-radius:10px;
+    border:1px solid #d6cfc1;background:#fff;color:var(--ink);font-family:inherit;
+  }
+
+  .progress{
+    display:block;text-align:right;font-size:13px;color:var(--muted);margin-top:16px;
+    font-weight:600;
+  }
+  .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  .btn{
+    appearance:none;border-radius:12px;font:inherit;font-weight:700;font-size:16px;
+    padding:12px 24px;cursor:pointer;border:1px solid transparent;transition:opacity .15s,transform .08s;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--ink);color:#fff}
+  .btn.primary:disabled{opacity:.35;cursor:not-allowed}
+  .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+  .btn.ghost:disabled{opacity:.4;cursor:not-allowed}
+  .error{
+    margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#fdecea;
+    border:1px solid #f5c6c0;color:#8a2c22;font-size:14px;
+  }
+  .big-icon{
+    width:64px;height:64px;border-radius:50%;background:#e2f2ee;color:#0e7c6b;
+    display:inline-flex;align-items:center;justify-content:center;font-size:30px;
+    font-weight:800;margin-bottom:14px;
+  }
+  .card h2{margin:0 0 8px;font-size:24px;letter-spacing:-.01em}
+  .card.center p{color:var(--muted);margin:0;font-size:15px;line-height:1.5}
+
+  @media (max-width:700px){
+    body{padding:18px 12px 40px}
+    .card{padding:18px;border-radius:16px}
+    .grid-wrap{display:none}
+    .mobile-pickers{display:flex}
+    .actions .btn{flex:1}
+    .logo{width:96px;height:96px;border-radius:22px}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <img class="logo" src="/logo.webp" alt="Logo Concha de Vidrio">
+    <span class="badge">Etapa Finalistas 2027</span>
+    <h1>Concha de Vidrio</h1>
+    <p class="question">¿Quiénes deberían ser los finalistas del CDV 2027?</p>
+  </header>
+
+  <section id="loading" class="card center">Cargando votación…</section>
+
+  <section id="already" class="card center hidden">
+    <div class="big-icon">✓</div>
+    <h2>Ya registramos tu voto</h2>
+    <p>Gracias por participar. Los resultados los verá solo la persona organizadora.</p>
+  </section>
+
+  <section id="vote" class="card hidden">
+    <p class="hint">
+      Elegí <strong>una persona distinta para cada puntaje</strong>. Tenés que asignar
+      los cinco puntajes (5, 4, 3, 2 y 1). Tu voto es <strong>anónimo</strong>.
+    </p>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="grid-wrap">
+      <table class="matrix" id="matrix">
+        <thead>
+          <tr>
+            <th class="name-col"></th>
+            <th>5 puntos</th>
+            <th>4 puntos</th>
+            <th>3 puntos</th>
+            <th>2 puntos</th>
+            <th>1 punto</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="mobile-pickers" id="mobilePickers"></div>
+
+    <span class="progress" id="progress"></span>
+    <div class="actions">
+      <button id="clear" class="btn ghost" type="button">Limpiar</button>
+      <button id="submit" class="btn primary" type="button" disabled>Listo</button>
+    </div>
+    <p id="error" class="error hidden"></p>
+  </section>
+
+  <section id="done" class="card center hidden">
+    <div class="big-icon">✓</div>
+    <h2>¡Voto registrado!</h2>
+    <p>Gracias por votar. Tu voto es anónimo y no se puede modificar.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var POINTS = [5, 4, 3, 2, 1];
+  var candidates = [];
+  var assign = { 5: null, 4: null, 3: null, 2: null, 1: null };
+
+  function $(id) { return document.getElementById(id); }
+
+  function show(id) {
+    ["loading", "already", "vote", "done"].forEach(function (s) {
+      $(s).classList.toggle("hidden", s !== id);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function assignedCount() {
+    return POINTS.filter(function (p) { return assign[p]; }).length;
+  }
+
+  function setAssign(p, name) {
+    var wasSame = assign[p] === name;
+    if (name) {
+      POINTS.forEach(function (q) { if (assign[q] === name) assign[q] = null; });
+    }
+    if (name && !wasSame) assign[p] = name;
+    else if (!name) assign[p] = null;
+    render();
+  }
+
+  function build() {
+    var tbody = $("matrix").querySelector("tbody");
+    tbody.innerHTML = candidates.map(function (name) {
+      var cells = POINTS.map(function (p) {
+        return '<td><button type="button" class="cell p' + p + '" data-name="' + esc(name) +
+          '" data-points="' + p + '" aria-label="' + p + ' puntos para ' + esc(name) +
+          '" aria-pressed="false"></button></td>';
+      }).join("");
+      return '<tr><td class="name-cell">' + esc(name) + '</td>' + cells + '</tr>';
+    }).join("");
+
+    $("mobilePickers").innerHTML = POINTS.map(function (p) {
+      var opts = candidates.map(function (name) {
+        return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+      }).join("");
+      return '<label class="picker p' + p + '">' +
+        '<span class="picker-top"><span class="picker-num">' + p + '</span>' + p + ' puntos</span>' +
+        '<select data-points="' + p + '"><option value="">Elegí una persona…</option>' + opts + '</select>' +
+        '</label>';
+    }).join("");
+
+    $("matrix").addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button.cell");
+      if (!btn) return;
+      setAssign(Number(btn.dataset.points), btn.dataset.name);
+    });
+
+    $("mobilePickers").addEventListener("change", function (ev) {
+      var sel = ev.target;
+      if (!sel || sel.tagName !== "SELECT") return;
+      setAssign(Number(sel.dataset.points), sel.value || null);
+    });
+  }
+
+  function render() {
+    var n = assignedCount();
+
+    $("chips").innerHTML = POINTS.map(function (p) {
+      var name = assign[p];
+      return '<span class="chip p' + p + (name ? " on" : "") + '"><b>' + p + '</b>' +
+        (name ? esc(name) : "Sin asignar") + '</span>';
+    }).join("");
+
+    var cells = document.querySelectorAll("button.cell");
+    for (var i = 0; i < cells.length; i++) {
+      var btn = cells[i];
+      var sel = assign[Number(btn.dataset.points)] === btn.dataset.name;
+      btn.classList.toggle("sel", sel);
+      btn.setAttribute("aria-pressed", sel ? "true" : "false");
+    }
+
+    var selects = document.querySelectorAll(".picker select");
+    for (var j = 0; j < selects.length; j++) {
+      var s = selects[j];
+      s.value = assign[Number(s.dataset.points)] || "";
+    }
+
+    $("submit").disabled = n < 5;
+    $("clear").disabled = n === 0;
+    $("progress").textContent = n + " de 5 puntajes asignados";
+  }
+
+  function submitVote() {
+    if (assignedCount() < 5) return;
+    var btn = $("submit");
+    btn.disabled = true;
+    btn.textContent = "Enviando…";
+    $("error").classList.add("hidden");
+
+    fetch("/api/vote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scores: assign })
+    }).then(function (res) {
+      if (res.ok) { show("done"); return; }
+      if (res.status === 409) { show("already"); return; }
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        throw new Error(data.error === "voto_invalido"
+          ? "El voto no es válido. Revisá que haya cinco personas distintas."
+          : "No se pudo registrar el voto. Probá de nuevo.");
+      });
+    }).catch(function (err) {
+      $("error").textContent = err.message || "Error de conexión. Probá de nuevo.";
+      $("error").classList.remove("hidden");
+      btn.textContent = "Listo";
+      render();
+    });
+  }
+
+  function init() {
+    Promise.all([
+      fetch("/api/config").then(function (r) { return r.json(); }),
+      fetch("/api/me").then(function (r) { return r.json(); })
+    ]).then(function (out) {
+      candidates = out[0].candidates;
+      if (out[1].voted) { show("already"); return; }
+      build();
+      render();
+      show("vote");
+
+      $("submit").addEventListener("click", submitVote);
+      $("clear").addEventListener("click", function () {
+        assign = { 5: null, 4: null, 3: null, 2: null, 1: null };
+        $("error").classList.add("hidden");
+        render();
+      });
+    }).catch(function () {
+      $("loading").textContent = "No se pudo cargar la votación. Recargá la página.";
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
+</script>
+</body>
+</html>

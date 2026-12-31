@@ -1,0 +1,22 @@
+databases:
+  - name: cdv-db
+    plan: free
+    databaseName: cdv
+    user: cdv
+
+services:
+  - type: web
+    name: concha-de-vidrio-2027
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cdv-db
+          property: connectionString
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.12.10
