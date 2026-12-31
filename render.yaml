@@ -1,13 +1,13 @@
 databases:
   - name: cdv-db
     plan: free
-    region: oregon
+    databaseName: cdv
+    user: cdv
 
 services:
   - type: web
-    name: concha-de-vidrio-2027-gw3d
+    name: concha-de-vidrio-2027
     runtime: python
-    region: oregon
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python server.py
