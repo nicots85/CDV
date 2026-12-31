@@ -52,7 +52,6 @@ CANDIDATES = [
     "Dani Stone",
     "Cubo",
     "Avo",
-    "Mati",
     "Santi Boffi",
     "Gusti Mañay",
 ]
