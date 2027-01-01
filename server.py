@@ -616,7 +616,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             path = urlparse(self.path).path
-            if path in ("/", "/index.html"):
+            if path in ("/", "/index.html", "/felicidades", "/felicidades.html"):
+                self._serve_page("felicidades.html")
+            elif path in ("/votar", "/votar.html"):
                 self._serve_page("index.html")
             elif path in ("/admin", "/admin/", "/admin.html"):
                 self._serve_page("admin.html")
@@ -637,6 +639,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif path == "/api/me":
                 self._handle_me()
+            elif path == "/api/finalistas":
+                self._handle_finalistas()
             elif path == "/api/admin/results":
                 self._handle_results()
             elif path in ("/logo.png", "/logo.jpg", "/logo.webp", "/logo.svg"):
@@ -661,6 +665,14 @@ class Handler(BaseHTTPRequestHandler):
             )
         voted = STORE.has_voted(hash_token(token))
         self._json(200, {"voted": voted}, extra or None)
+
+    def _handle_finalistas(self):
+        ballots = STORE.ballots()
+        result = compute_results(ballots)
+        self._json(
+            200,
+            {"total": result["total"], "finalists": result["candidates"][:5]},
+        )
 
     def _admin_session(self) -> str:
         return self._cookies().get("admin_session") or ""

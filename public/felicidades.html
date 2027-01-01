@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f4f1ec">
+<title>¡Felicidades, finalistas! — Concha de Vidrio 2026</title>
+<link rel="icon" type="image/webp" href="/logo.webp">
+<style>
+  :root{
+    --bg:#f4f1ec;
+    --ink:#1c211f;
+    --muted:#6c6a62;
+    --card:#ffffff;
+    --line:#e5dfd3;
+    --teal:#0e7c6b;
+    --gold:#d9a52b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1100px 560px at 10% -10%, #dcefe9 0%, rgba(220,239,233,0) 60%),
+      radial-gradient(900px 520px at 105% 0%, #f3e8cf 0%, rgba(243,232,207,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    padding:34px 16px 64px;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .rays{
+    position:fixed;top:-40vmax;left:50%;width:90vmax;height:90vmax;margin-left:-45vmax;
+    background:repeating-conic-gradient(from 0deg, rgba(217,165,43,.10) 0deg 10deg, transparent 10deg 24deg);
+    border-radius:50%;pointer-events:none;z-index:0;
+    animation:spin 48s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes floaty{
+    0%,100%{transform:translateY(0) rotate(-1.2deg)}
+    50%{transform:translateY(-10px) rotate(1.2deg)}
+  }
+  @keyframes popIn{
+    from{opacity:0;transform:translateY(28px) scale(.9)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
+  @keyframes wiggle{
+    0%,100%{transform:rotate(-2deg)}
+    50%{transform:rotate(2deg)}
+  }
+  @keyframes pulseGlow{
+    0%,100%{box-shadow:0 18px 40px -24px rgba(20,30,28,.25)}
+    50%{box-shadow:0 20px 46px -18px rgba(217,165,43,.55)}
+  }
+  .wrap{max-width:920px;margin:0 auto;position:relative;z-index:1}
+  .hero{text-align:center;margin-bottom:30px;animation:popIn .8s cubic-bezier(.2,1.4,.4,1) both}
+  .logo{
+    width:128px;height:128px;border-radius:30px;object-fit:contain;display:block;margin:0 auto 14px;
+    box-shadow:0 14px 30px -18px rgba(20,30,28,.4);
+    animation:floaty 3.2s ease-in-out infinite;
+  }
+  .badge{
+    display:inline-block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    font-weight:700;color:#0e7c6b;background:#e2f2ee;border:1px solid #c6e6df;
+    padding:5px 12px;border-radius:999px;
+  }
+  h1{font-size:clamp(32px,6vw,54px);margin:14px 0 8px;letter-spacing:-.02em;line-height:1.05}
+  .subtitle{font-size:clamp(16px,2.4vw,21px);color:var(--muted);margin:0;line-height:1.5}
+  .finalists{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .fcard{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 22px;
+    text-align:center;box-shadow:0 1px 2px rgba(20,30,28,.04),0 18px 40px -24px rgba(20,30,28,.25);
+    animation:popIn .7s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  .fcard.first{
+    grid-column:1 / -1;padding:36px 24px;
+    background:linear-gradient(160deg,#fffdf6,#fdf3e0);
+    border:2px solid var(--gold);
+    animation:popIn .7s cubic-bezier(.2,1.4,.4,1) both, pulseGlow 2.4s ease-in-out infinite;
+  }
+  .rank{
+    display:inline-flex;width:44px;height:44px;border-radius:50%;align-items:center;justify-content:center;
+    font-weight:800;font-size:18px;background:var(--soft);border:1px solid var(--line);color:var(--muted);
+    margin-bottom:10px;
+  }
+  .fcard.first .rank{
+    width:58px;height:58px;font-size:24px;background:var(--gold);border-color:transparent;color:#fff;
+    animation:wiggle 1.6s ease-in-out infinite;
+  }
+  .fname{font-size:26px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+  .fcard.first .fname{font-size:clamp(32px,6vw,44px)}
+  .fpts{color:var(--muted);font-weight:700;font-size:14px;margin-top:6px}
+  .fcard.first .fpts{color:#8a6d1c;font-size:16px}
+  .loading,.empty{color:var(--muted);text-align:center;padding:28px 10px;font-size:15px}
+  .actions{text-align:center;margin-top:34px;animation:popIn .7s .9s cubic-bezier(.2,1.4,.4,1) both}
+  .btn{
+    appearance:none;border-radius:14px;font:inherit;font-weight:800;font-size:18px;
+    padding:15px 32px;cursor:pointer;border:1px solid transparent;
+    background:var(--ink);color:#fff;transition:transform .1s ease,opacity .15s;
+  }
+  .btn:hover{transform:scale(1.04) rotate(-.5deg)}
+  .btn:active{transform:scale(.98)}
+  .foot{margin-top:36px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+  @media (max-width:620px){
+    body{padding:22px 12px 48px}
+    .finalists{grid-template-columns:1fr}
+    .logo{width:104px;height:104px;border-radius:24px}
+    .btn{width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .rays,.logo,.fcard,.fcard.first .rank{animation:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="rays" aria-hidden="true"></div>
+
+<main class="wrap">
+  <header class="hero">
+    <img class="logo" src="/logo.webp" alt="Logo Concha de Vidrio">
+    <span class="badge">Etapa Finalistas 2026</span>
+    <h1>¡Felicidades, finalistas!</h1>
+    <p class="subtitle">Los 5 elegidos por votación para la gran final.<br><span id="voteCount"></span></p>
+  </header>
+
+  <section class="finalists" id="finalists">
+    <div class="loading">Cargando finalistas…</div>
+  </section>
+
+  <div class="actions">
+    <button class="btn" type="button" id="fanfareBtn">¡Que suene la fanfarria!</button>
+  </div>
+
+  <p class="foot">Concha de Vidrio · Etapa Finalistas 2026<br>La gran final se viene.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ---------- Confeti ---------- */
+  var canvas = $("confetti");
+  var ctx = canvas.getContext("2d");
+  var COLORS = ["#0e7c6b", "#3d9f6f", "#d9a52b", "#e07a3f", "#c6537a", "#f2d38a"];
+  var pieces = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function spawn(n, burst) {
+    for (var i = 0; i < n; i++) {
+      pieces.push({
+        x: burst ? window.innerWidth / 2 + (Math.random() - 0.5) * 220 : Math.random() * window.innerWidth,
+        y: burst ? window.innerHeight * 0.72 : -20 - Math.random() * window.innerHeight * 0.3,
+        w: 6 + Math.random() * 7,
+        h: 9 + Math.random() * 9,
+        vy: 1.4 + Math.random() * 2.6,
+        vx: burst ? (Math.random() - 0.5) * 7 : (Math.random() - 0.5) * 1.2,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.18,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)]
+      });
+    }
+  }
+
+  function burst() { spawn(140, true); }
+
+  function tick() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (pieces.length < 90) spawn(3, false);
+    pieces = pieces.filter(function (p) { return p.y < canvas.height + 30; });
+    for (var i = 0; i < pieces.length; i++) {
+      var p = pieces[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.02;
+      p.vx *= 0.995;
+      p.rot += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    requestAnimationFrame(tick);
+  }
+  spawn(110, false);
+  tick();
+
+  /* ---------- Fanfarria con bombos (WebAudio, sin archivos) ---------- */
+  var audioCtx = null;
+
+  function drum(when, vol) {
+    var dur = 0.28;
+    var buffer = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+    }
+    var src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 420;
+    var gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(vol, when);
+    gain.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    src.connect(filter).connect(gain).connect(audioCtx.destination);
+    src.start(when);
+    /* golpe grave del bombo */
+    var osc = audioCtx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(120, when);
+    osc.frequency.exponentialRampToValueAtTime(48, when + 0.22);
+    var og = audioCtx.createGain();
+    og.gain.setValueAtTime(vol * 0.9, when);
+    og.gain.exponentialRampToValueAtTime(0.001, when + 0.25);
+    osc.connect(og).connect(audioCtx.destination);
+    osc.start(when);
+    osc.stop(when + 0.3);
+  }
+
+  function note(freq, when, dur) {
+    var osc = audioCtx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    var osc2 = audioCtx.createOscillator();
+    osc2.type = "square";
+    osc2.frequency.value = freq;
+    var g2 = audioCtx.createGain();
+    g2.gain.value = 0.08;
+    var gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.22, when + 0.03);
+    gain.gain.setValueAtTime(0.22, when + dur - 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    osc.connect(gain);
+    osc2.connect(g2).connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(when); osc2.start(when);
+    osc.stop(when + dur); osc2.stop(when + dur);
+  }
+
+  function playFanfare() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + 0.05;
+    /* ritmo de bombos */
+    [0, 0.32, 0.64, 0.96, 1.28, 1.6, 1.92, 2.24, 2.56, 2.88, 3.2].forEach(function (dt, i) {
+      drum(t + dt, i % 4 === 0 ? 0.55 : 0.32);
+    });
+    /* melodia de fanfarria: do do do mi sol ... */
+    var seq = [
+      [523.25, 0], [523.25, 0.32], [523.25, 0.64], [659.25, 0.96],
+      [783.99, 1.28], [659.25, 1.92], [783.99, 2.24], [1046.5, 2.88]
+    ];
+    seq.forEach(function (pair, i) {
+      note(pair[0], t + pair[1], i === seq.length - 1 ? 1.1 : 0.3);
+    });
+    burst();
+    setTimeout(burst, 650);
+    setTimeout(burst, 1300);
+  }
+
+  $("fanfareBtn").addEventListener("click", playFanfare);
+
+  /* ---------- Finalistas ---------- */
+  function loadFinalists() {
+    fetch("/api/finalistas", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var box = $("finalists");
+        if (!d.finalists || d.total === 0) {
+          box.innerHTML = '<div class="loading">Todavía no hay votos registrados.</div>';
+          return;
+        }
+        $("voteCount").textContent = "Elegidos entre " + d.total + " votos.";
+        box.innerHTML = d.finalists.map(function (c, i) {
+          return '<article class="fcard' + (i === 0 ? " first" : "") + '" style="animation-delay:' +
+            (0.15 + i * 0.35) + 's">' +
+            '<div class="rank">' + (i + 1) + '</div>' +
+            '<div class="fname">' + esc(c.name) + '</div>' +
+            '<div class="fpts">' + c.total + ' puntos</div>' +
+            "</article>";
+        }).join("");
+        setTimeout(burst, 500);
+      })
+      .catch(function () {
+        $("finalists").innerHTML = '<div class="loading">No se pudieron cargar los finalistas.</div>';
+      });
+  }
+
+  document.addEventListener("DOMContentLoaded", loadFinalists);
+})();
+</script>
+</body>
+</html>
