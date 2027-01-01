@@ -435,6 +435,11 @@ def effective_close_dt():
         parsed = parse_dt(stored)
         if parsed is not None:
             return parsed
+    env_close = os.environ.get("VOTE_CLOSE_ISO") or ""
+    if env_close:
+        parsed = parse_dt(env_close)
+        if parsed is not None:
+            return parsed
     return DEFAULT_CLOSE_DT
 
 
